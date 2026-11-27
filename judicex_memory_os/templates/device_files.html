@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>اسکن فایل‌های گوشی | دستیار وکالت رحیمی</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f7fb;color:#182230;font-family:Tahoma,Arial,sans-serif;line-height:1.8}
+main{max-width:850px;margin:24px auto;padding:16px}.card{background:white;border:1px solid #e3e8ef;border-radius:14px;padding:18px;margin-bottom:14px;box-shadow:0 2px 8px #1522380a}
+h1{font-size:22px;margin:0 0 8px}h2{font-size:17px;margin:0 0 12px}.muted{color:#64748b;font-size:13px}
+input,select,button{font:inherit}input[type=text],select{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:9px;background:white;margin:5px 0 12px}
+button{border:0;border-radius:9px;padding:10px 16px;background:#173b67;color:white;cursor:pointer;margin:4px 0}button.secondary{background:#e8eef6;color:#173b67}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.file{padding:10px 0;border-bottom:1px solid #edf0f4;display:flex;gap:10px;align-items:flex-start}.file:last-child{border:0}.file small{display:block;color:#64748b;direction:ltr;text-align:right}.status{margin-top:10px;color:#175b3a;white-space:pre-wrap}.warning{background:#fff8e7;border:1px solid #f1d69a;border-radius:10px;padding:12px;font-size:13px}
+</style></head>
+<body><main>
+<section class="card">
+<h1>دستیار وکالت رحیمی | اسکن فایل‌های گوشی</h1>
+<p class="muted">این بخش پوشه‌های Download، Documents، DCIM، Pictures و Telegram را بررسی می‌کند. هیچ فایلی حذف یا جابه‌جا نمی‌شود.</p>
+<div class="warning">فقط فایل‌های پشتیبانی‌شده تا سقف ۵۰ مگابایت شناسایی می‌شوند. هیچ فایلی بدون انتخاب و تأیید شما وارد پرونده نمی‌شود و فایل اصلی گوشی دست‌نخورده می‌ماند.</div>
+</section>
+<section class="card">
+<h2>۱. انتخاب پوشه برای بررسی</h2>
+<label for="directory">پوشه مورد بررسی (ALL_COMMON یعنی همه پوشه‌های اصلی)</label>
+<input id="directory" type="text" value="ALL_COMMON" dir="ltr">
+<div class="row"><button id="scan">اسکن پوشه</button><button class="secondary" id="all">انتخاب همه</button><button class="secondary" id="none">لغو انتخاب</button></div>
+<div id="scanStatus" class="status"></div>
+</section>
+<section class="card">
+<h2>۲. انتخاب پرونده مقصد</h2>
+<select id="matter"><option value="">در حال دریافت پرونده‌ها...</option></select>
+<h2>۳. فایل‌های شناسایی‌شده</h2>
+<div id="files" class="muted">هنوز اسکن انجام نشده است.</div>
+<div class="row"><button id="import">ورود فایل‌های انتخاب‌شده به پرونده</button><a href="/" style="color:#173b67">بازگشت به برنامه</a></div>
+<div id="importStatus" class="status"></div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);let scanned=[];
+const kinds=[["document","تشخیص خودکار / سند عمومی"],["contract","قرارداد"],["court_decision","رأی یا دادنامه"],["petition","دادخواست یا لایحه"],["evidence","مدرک و مستندات"],["correspondence","مکاتبات"],["identity","مدارک هویتی"],["other","سایر"]];
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function guessKind(f){const n=f.name.toLowerCase();if(/رأی|رای|دادنامه|حکم|قرار|دادگاه/.test(n))return "court_decision";if(/لایحه|دادخواست|شکواییه|اظهارنامه|درخواست/.test(n))return "petition";if(/قرارداد|مبایعه|اجاره|تعهدنامه|صلح|وکالتنامه/.test(n))return "contract";if(/کارت ملی|شناسنامه|گواهینامه|پاسپورت|مدرک هویتی/.test(n))return "identity";if(/فاکتور|رسید|عکس|تصویر|گزارش|استعلام|کارشناسی|پرینت|مدرک/.test(n))return "evidence";if(/نامه|مکاتبه|اخطار|ابلاغ/.test(n))return "correspondence";return "document"}
+async function api(url,options){const r=await fetch(url,{...options,headers:options?.body?{"Content-Type":"application/json"}:{}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"خطای ارتباط");return d}
+function fmt(n){return n<1024?n+" B":n<1048576?(n/1024).toFixed(1)+" KB":(n/1048576).toFixed(1)+" MB"}
+async function loadMatters(){try{const d=await api("/api/state");const items=d.matters||[];$("matter").innerHTML='<option value="">انتخاب پرونده</option>'+items.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.title||m.client_name||m.id)+'</option>').join("")}catch(e){$("matter").innerHTML='<option value="">خطا در دریافت پرونده‌ها</option>'}}
+function renderFiles(){const box=$("files");box.innerHTML=scanned.length?scanned.map((f,i)=>{const guess=guessKind(f);return '<label class="file"><input type="checkbox" class="pick" data-index="'+i+'" checked><span style="flex:1;min-width:0">'+esc(f.name)+'<small>'+esc(f.path)+' · '+fmt(f.size)+'</small><select class="kind" data-index="'+i+'" aria-label="نوع سند">'+kinds.map(k=>'<option value="'+k[0]+'" '+(k[0]===guess?'selected':'')+'>'+k[1]+'</option>').join("")+'</select></span></label>'}).join(""):"فایل پشتیبانی‌شده‌ای در این پوشه پیدا نشد."}
+async function scan(){$("scanStatus").textContent="در حال بررسی پوشه...";$("files").textContent="";try{const q=new URLSearchParams({directory:$("directory").value.trim()});const d=await api("/api/device-files/scan?"+q);scanned=d.files||[];$("scanStatus").textContent="تعداد فایل‌های قابل بررسی: "+d.count+"؛ موارد ردشده: "+d.skipped+"؛ حداکثر حجم هر فایل: ۵۰ مگابایت. نوع سند پیشنهادی را می‌توانید تغییر دهید." ;renderFiles()}catch(e){$("scanStatus").textContent="خطا: "+e.message}}
+$("scan").addEventListener("click",scan);
+$("all").addEventListener("click",()=>document.querySelectorAll(".pick").forEach(x=>x.checked=true));
+$("none").addEventListener("click",()=>document.querySelectorAll(".pick").forEach(x=>x.checked=false));
+$("import").addEventListener("click",async()=>{const matter_id=$("matter").value;const selected=[...document.querySelectorAll(".pick:checked")];const paths=selected.map(x=>scanned[Number(x.dataset.index)].path);const kindsMap={};selected.forEach(x=>{const i=Number(x.dataset.index);const choice=document.querySelector('.kind[data-index="'+i+'"]');kindsMap[scanned[i].path]=choice?.value||"document"});if(!matter_id){$("importStatus").textContent="ابتدا پرونده مقصد را انتخاب کنید.";return}if(!paths.length){$("importStatus").textContent="حداقل یک فایل را انتخاب کنید.";return}if(!confirm("فقط "+paths.length+" فایل انتخاب‌شده به پرونده وارد شوند؟ فایل اصلی گوشی حذف یا جابه‌جا نمی‌شود."))return;$("importStatus").textContent="در حال ورود و بررسی تکراری‌بودن فایل‌ها...";try{const d=await api("/api/device-files/import",{method:"POST",body:JSON.stringify({matter_id,paths,kinds:kindsMap})});const rows=d.imports||[];const ok=rows.filter(x=>x.status==="ok").length,dup=rows.filter(x=>x.status==="duplicate").length,err=rows.filter(x=>x.status==="error").length;$("importStatus").textContent="نتیجه: "+ok+" وارد شد؛ "+dup+" تکراری و نادیده گرفته شد؛ "+err+" خطا.\n"+rows.map(x=>(x.status==="ok"?"✓ وارد شد: ":x.status==="duplicate"?"↻ تکراری: ":"✕ خطا: ")+x.path+(x.error?" — "+x.error:"")).join("\n")}catch(e){$("importStatus").textContent="خطا: "+e.message}});
+loadMatters();</script></body></html>
